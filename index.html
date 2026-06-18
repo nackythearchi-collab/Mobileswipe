@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>Villa Pietra</title>
+  <style>
+    *, *::before, *::after {
+      margin: 0; padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #0a0a0a;
+      color: #fff;
+      font-family: Georgia, 'Times New Roman', serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── INTRO SCREEN ─── */
+    #intro {
+      position: fixed; inset: 0; z-index: 600;
+      background: #0a0a0a;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: opacity .9s ease;
+    }
+    #intro.out { opacity: 0; pointer-events: none; }
+
+    .intro-mark {
+      width: 1px; height: 48px;
+      background: linear-gradient(to bottom, transparent, rgba(255,255,255,.3));
+      margin-bottom: 32px;
+    }
+    .intro-name {
+      font-size: 16px; letter-spacing: 9px; text-transform: uppercase;
+      font-weight: 400; color: rgba(255,255,255,.9);
+    }
+    .intro-loc {
+      margin-top: 6px;
+      font: 400 9px/1 -apple-system, sans-serif;
+      letter-spacing: 4px; text-transform: uppercase;
+      color: rgba(255,255,255,.28);
+    }
+    .intro-sep {
+      width: 32px; height: 1px;
+      background: rgba(255,255,255,.12); margin: 32px 0;
+    }
+    .intro-cta {
+      font: 400 9px/1 -apple-system, sans-serif;
+      letter-spacing: 4px; text-transform: uppercase;
+      color: rgba(255,255,255,.3);
+      animation: breathe 2.8s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%,100% { opacity: .3; } 55% { opacity: .85; }
+    }
+
+    /* ─── LOGO ─── */
+    #logo {
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 200; text-align: center;
+      padding: max(20px, env(safe-area-inset-top)) 0 0;
+      pointer-events: none;
+    }
+    .logo-name {
+      display: block;
+      font-size: 12px; letter-spacing: 7px; text-transform: uppercase;
+      font-weight: 400; color: rgba(255,255,255,.85);
+    }
+    .logo-sub {
+      display: block; margin-top: 3px;
+      font: 400 8px/1 -apple-system, sans-serif;
+      letter-spacing: 3px; text-transform: uppercase;
+      color: rgba(255,255,255,.22);
+    }
+
+    /* ─── SWIPE CONTAINER ─── */
+    #container {
+      width: 100%; height: 100%;
+      display: flex;
+      overflow-x: scroll;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+    #container::-webkit-scrollbar { display: none; }
+
+    /* ─── SLIDES ─── */
+    .slide {
+      position: relative;
+      min-width: 100vw; height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* Fallback gradient when no video loaded */
+    .slide-bg {
+      position: absolute; inset: 0;
+      background: var(--bg);
+    }
+
+    /* Vertical video — fills full frame, portrait crop */
+    .slide video {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    /* Cinematic gradients */
+    .slide::before {
+      content: '';
+      position: absolute; inset: 0; z-index: 1;
+      background:
+        linear-gradient(to bottom,
+          rgba(0,0,0,.55) 0%,
+          transparent 22%,
+          transparent 48%,
+          rgba(0,0,0,.7) 78%,
+          rgba(0,0,0,.92) 100%);
+      pointer-events: none;
+    }
+
+    /* ─── SLIDE CONTENT ─── */
+    .slide-content {
+      position: absolute; z-index: 2;
+      bottom: 0; left: 0; right: 0;
+      padding: 0 28px calc(max(24px, env(safe-area-inset-bottom)) + 68px);
+    }
+
+    .slide-num {
+      font: 400 9px/1 -apple-system, sans-serif;
+      letter-spacing: 4px; text-transform: uppercase;
+      color: rgba(255,255,255,.38); margin-bottom: 12px;
+    }
+    .slide-title {
+      font-size: 34px; font-weight: 300;
+      letter-spacing: .3px; line-height: 1.1;
+      margin-bottom: 12px;
+    }
+    .slide-desc {
+      font: 400 13px/1.65 -apple-system, sans-serif;
+      color: rgba(255,255,255,.55);
+      max-width: 270px;
+    }
+
+    /* Swipe-left pill on first slide */
+    .slide-hint-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      margin-top: 22px;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 999px;
+      font: 400 9px/1 -apple-system, sans-serif;
+      letter-spacing: 3px; text-transform: uppercase;
+      color: rgba(255,255,255,.45);
+    }
+    .slide-hint-pill svg { animation: nudge 2s ease-in-out infinite; }
+    @keyframes nudge {
+      0%,100% { transform: translateX(0); } 55% { transform: translateX(-5px); }
+    }
+
+    /* ─── PROGRESS DOTS ─── */
+    #dots {
+      position: fixed; right: 13px; top: 50%;
+      transform: translateY(-50%);
+      z-index: 200;
+      display: flex; flex-direction: column; gap: 9px;
+    }
+    .dot {
+      width: 2px; border-radius: 2px;
+      background: rgba(255,255,255,.22);
+      transition: height .35s ease, background .35s ease;
+      height: 5px;
+    }
+    .dot.active { height: 24px; background: rgba(255,255,255,.85); }
+
+    /* ─── SOUND BUTTON ─── */
+    #soundBtn {
+      position: fixed;
+      bottom: calc(max(22px, env(safe-area-inset-bottom)) + 4px);
+      right: 20px;
+      z-index: 200;
+      width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: #fff;
+    }
+
+    /* ─── SLIDE COUNTER ─── */
+    #counter {
+      position: fixed;
+      bottom: calc(max(22px, env(safe-area-inset-bottom)) + 6px);
+      left: 24px;
+      z-index: 200;
+      font: 400 10px/1 -apple-system, sans-serif;
+      letter-spacing: 2px;
+      color: rgba(255,255,255,.28);
+    }
+    #counter span { color: rgba(255,255,255,.65); }
+
+    /* ─── VIDEO LOADING SHIMMER ─── */
+    .shimmer {
+      position: absolute; inset: 0; z-index: 0;
+      background: linear-gradient(
+        110deg,
+        var(--bg) 30%,
+        color-mix(in srgb, var(--bg) 50%, #2a2a2a) 50%,
+        var(--bg) 70%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.8s ease-in-out infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── INTRO ── -->
+<div id="intro">
+  <div class="intro-mark"></div>
+  <div class="intro-name">Villa Pietra</div>
+  <div class="intro-loc">Private Estate</div>
+  <div class="intro-sep"></div>
+  <div class="intro-cta">Touch to enter</div>
+</div>
+
+<!-- ── LOGO ── -->
+<div id="logo">
+  <span class="logo-name">Villa Pietra</span>
+  <span class="logo-sub">Private Estate</span>
+</div>
+
+<!-- ── PROGRESS ── -->
+<div id="dots">
+  <div class="dot active"></div>
+  <div class="dot"></div>
+  <div class="dot"></div>
+  <div class="dot"></div>
+  <div class="dot"></div>
+</div>
+
+<!-- ── COUNTER ── -->
+<div id="counter"><span id="cCurrent">01</span> / 05</div>
+
+<!-- ── SOUND ── -->
+<button id="soundBtn" aria-label="Toggle sound">
+  <!-- Muted icon (shown by default) -->
+  <svg id="icoMuted" width="15" height="15" viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+    <line x1="23" y1="9" x2="17" y2="15"/>
+    <line x1="17" y1="9" x2="23" y2="15"/>
+  </svg>
+  <!-- Unmuted icon (hidden by default) -->
+  <svg id="icoSound" width="15" height="15" viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+       style="display:none">
+    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+  </svg>
+</button>
+
+<!-- ── SLIDES ── -->
+<div id="container">
+
+  <!-- 01 Exterior -->
+  <div class="slide" data-index="0">
+    <div class="slide-bg shimmer" style="--bg:#111520"></div>
+    <!--
+      REPLACE with your vertical video:
+      <video src="videos/01-exterior.mp4" playsinline muted loop></video>
+    -->
+    <div class="slide-content">
+      <div class="slide-num">Villa Pietra &nbsp;·&nbsp; 01</div>
+      <div class="slide-title">The&nbsp;Facade</div>
+      <div class="slide-desc">Stone walls weathered by centuries, dressed in wisteria and morning light.</div>
+      <div class="slide-hint-pill">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path d="M8.5 6H3.5M3.5 6L5.5 4M3.5 6L5.5 8"
+                stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+        </svg>
+        Swipe left to explore
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 Salon -->
+  <div class="slide" data-index="1">
+    <div class="slide-bg shimmer" style="--bg:#1a1510"></div>
+    <!--
+      <video src="videos/02-salon.mp4" playsinline muted loop></video>
+    -->
+    <div class="slide-content">
+      <div class="slide-num">Villa Pietra &nbsp;·&nbsp; 02</div>
+      <div class="slide-title">Grand&nbsp;Salon</div>
+      <div class="slide-desc">Double-height ceilings with original terracotta floors and panoramic sea views.</div>
+    </div>
+  </div>
+
+  <!-- 03 Master Suite -->
+  <div class="slide" data-index="2">
+    <div class="slide-bg shimmer" style="--bg:#121a14"></div>
+    <!--
+      <video src="videos/03-suite.mp4" playsinline muted loop></video>
+    -->
+    <div class="slide-content">
+      <div class="slide-num">Villa Pietra &nbsp;·&nbsp; 03</div>
+      <div class="slide-title">Master&nbsp;Suite</div>
+      <div class="slide-desc">A sanctuary of linen and stone with a private terrace over the olive grove.</div>
+    </div>
+  </div>
+
+  <!-- 04 Kitchen -->
+  <div class="slide" data-index="3">
+    <div class="slide-bg shimmer" style="--bg:#1a1218"></div>
+    <!--
+      <video src="videos/04-cuisine.mp4" playsinline muted loop></video>
+    -->
+    <div class="slide-content">
+      <div class="slide-num">Villa Pietra &nbsp;·&nbsp; 04</div>
+      <div class="slide-title">Provençal&nbsp;Kitchen</div>
+      <div class="slide-desc">Hand-painted tiles, a wood-burning hearth, and a garden door to the herb terrasse.</div>
+    </div>
+  </div>
+
+  <!-- 05 Pool -->
+  <div class="slide" data-index="4">
+    <div class="slide-bg shimmer" style="--bg:#0e1620"></div>
+    <!--
+      <video src="videos/05-piscine.mp4" playsinline muted loop></video>
+    -->
+    <div class="slide-content">
+      <div class="slide-num">Villa Pietra &nbsp;·&nbsp; 05</div>
+      <div class="slide-title">Infinity&nbsp;Pool</div>
+      <div class="slide-desc">Hewn from the same stone as the villa — the pool dissolves into the valley at dusk.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const container  = document.getElementById('container');
+  const slides     = document.querySelectorAll('.slide');
+  const dots       = document.querySelectorAll('.dot');
+  const cCurrent   = document.getElementById('cCurrent');
+  const soundBtn   = document.getElementById('soundBtn');
+  const icoMuted   = document.getElementById('icoMuted');
+  const icoSound   = document.getElementById('icoSound');
+  const intro      = document.getElementById('intro');
+
+  let muted   = true;
+  let current = 0;
+
+  // ── Intro dismiss ──
+  intro.addEventListener('click', () => {
+    intro.classList.add('out');
+    setTimeout(() => intro.remove(), 950);
+  });
+
+  // ── IntersectionObserver: play video + update UI when slide enters view ──
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      const idx   = parseInt(entry.target.dataset.index);
+      const video = entry.target.querySelector('video');
+
+      if (entry.isIntersecting) {
+        current = idx;
+
+        // Dots
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+
+        // Counter (01, 02 …)
+        cCurrent.textContent = String(idx + 1).padStart(2, '0');
+
+        // Play video
+        if (video) {
+          video.muted = muted;
+          video.play().catch(() => {});
+        }
+      } else {
+        // Pause + rewind when out of view
+        if (video) {
+          video.pause();
+          video.currentTime = 0;
+        }
+      }
+    });
+  }, { root: container, threshold: 0.55 });
+
+  slides.forEach(s => io.observe(s));
+
+  // ── Sound toggle ──
+  soundBtn.addEventListener('click', () => {
+    muted = !muted;
+    const vid = slides[current]?.querySelector('video');
+    if (vid) vid.muted = muted;
+    icoMuted.style.display = muted ? 'block' : 'none';
+    icoSound.style.display = muted  ? 'none'  : 'block';
+  });
+</script>
+
+</body>
+</html>
